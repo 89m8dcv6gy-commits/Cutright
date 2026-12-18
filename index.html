@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<title>Řezný list a rozvržení tyčí</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#c2410c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Řezný list">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>
+:root{--bg:#f6f6f4;--fg:#1c1c1a;--card:#fff;--bd:#d6d6d0;--ac:#c2410c;--mut:#6b6b64;--seg:#fde7d6;--rest:#e8e8e2;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#161615;--fg:#ececE8;--card:#222220;--bd:#3a3a36;--ac:#fb923c;--mut:#a0a09a;--seg:#4a2e1a;--rest:#2e2e2b;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#161615;--fg:#ececE8;--card:#222220;--bd:#3a3a36;--ac:#fb923c;--mut:#a0a09a;--seg:#4a2e1a;--rest:#2e2e2b;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;padding:12px;max-width:1000px;margin:auto}
+h1{font-size:20px;margin:6px 0 12px}h2{font-size:16px;margin:0 0 8px}
+.c{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px;margin-bottom:12px}
+.sc{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:560px}
+th{font-size:12px;color:var(--mut);text-align:left;font-weight:600;padding:2px 4px}
+td{padding:2px}
+input,textarea{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--bd);border-radius:6px;padding:6px;width:100%;box-sizing:border-box}
+input[type=number]{min-width:60px}
+button{font:inherit;background:var(--ac);color:#fff;border:0;border-radius:6px;padding:7px 12px;cursor:pointer}
+button.g{background:transparent;color:var(--mut);border:1px solid var(--bd)}
+.s{display:flex;gap:12px;flex-wrap:wrap}.s label{font-size:12px;color:var(--mut);display:block}.s input{width:110px}
+.bar{display:flex;height:26px;border:1px solid var(--bd);border-radius:5px;overflow:hidden;margin:3px 0 8px;background:var(--rest)}
+.bar div{background:var(--seg);border-right:2px solid var(--ac);font-size:11px;display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap}
+.bl{font-size:12px;color:var(--mut)}
+.w{color:#b91c1c;font-weight:600}
+.big{font-size:18px;font-weight:600}
+@media print{.np{display:none}body{background:#fff;color:#000}.c{border:0;padding:0}}
+</style>
+</head>
+<body>
+<h1>Řezný list a rozvržení tyčí</h1>
+
+<div class="c np"><h2>Nastavení</h2>
+<div class="s">
+<div><label>Délka tyče (mm)</label><input type="number" data-s="bar"></div>
+<div><label>Šířka řezu pily (mm)</label><input type="number" data-s="kerf" step="0.5"></div>
+<div><label>Ořez čela na každém konci (mm)</label><input type="number" data-s="trim"></div>
+</div></div>
+
+<div class="c"><h2>Díly</h2>
+<div class="sc"><table><thead><tr><th>Profil</th><th>Délka (mm)</th><th>Úhel L (°)</th><th>Úhel P (°)</th><th>Ks</th><th>Označení</th><th class="np"></th></tr></thead><tbody id="rows"></tbody></table></div>
+<datalist id="pl"></datalist>
+<p class="bl">Délka = nejdelší strana dílu (od špičky ke špičce). Úhel 0 = rovný řez, úhel se měří od kolmého řezu.</p>
+<p class="np"><button id="add">+ Řádek</button> <button class="g" id="clr">Smazat vše</button></p>
+<details class="np"><summary>Vložit seznam textem</summary>
+<p class="bl">Jeden díl na řádek: profil ; délka ; úhel L ; úhel P ; ks ; označení (kopíruje se i z Excelu).</p>
+<textarea id="imp" rows="5" placeholder="Jekl 40x40x3;1200;0;0;4;noha&#10;Jekl 40x40x3;850;45;45;2;rám"></textarea>
+<p><button id="imb">Přidat díly</button></p></details>
+</div>
+
+<div id="warn"></div>
+<div class="c"><h2>Nákupní seznam</h2><div id="buy"></div></div>
+<div class="c"><h2>Řezný list</h2><div id="cut"></div></div>
+<div class="c"><h2>Rozvržení do tyčí</h2><div id="map"></div>
+<p class="bl">Spotřeba každého dílu = jeho délka + řez pily. U pokosů je počítáno konzervativně, bez střídání úhlů „na sebe“, takže skutečná úspora může být o něco lepší.</p></div>
+
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;");
+const num=s=>+String(s).replace(",",".")||0;
+let S={bar:6000,kerf:3,trim:0},R=[{p:"Jekl 40x40x3",l:1200,a:0,b:0,q:4,n:""}];
+try{const d=JSON.parse(localStorage.getItem("ks-pila-v1")||"null");if(d){S=Object.assign(S,d.S);R=d.R||R}}catch(e){}
+function save(){try{localStorage.setItem("ks-pila-v1",JSON.stringify({S,R}))}catch(e){}}
+function table(){
+ $("#rows").innerHTML=R.map((r,i)=>`<tr>
+ <td><input data-i="${i}" data-k="p" list="pl" value="${esc(r.p)}"></td>
+ <td><input type="number" data-i="${i}" data-k="l" value="${r.l}"></td>
+ <td><input type="number" data-i="${i}" data-k="a" value="${r.a}"></td>
+ <td><input type="number" data-i="${i}" data-k="b" value="${r.b}"></td>
+ <td><input type="number" data-i="${i}" data-k="q" value="${r.q}"></td>
+ <td><input data-i="${i}" data-k="n" value="${esc(r.n)}"></td>
+ <td class="np"><button class="g" data-del="${i}">✕</button></td></tr>`).join("");
+ document.querySelectorAll("[data-s]").forEach(e=>e.value=S[e.dataset.s]);
+ calc();
+}
+function calc(){
+ save();
+ $("#pl").innerHTML=[...new Set(R.map(r=>r.p).filter(Boolean))].map(p=>`<option value="${esc(p)}">`).join("");
+ const usable=S.bar-2*S.trim,g={};let warn="",buy="",cut="",map="";
+ R.forEach(r=>{if(r.p&&r.l>0&&r.q>0)(g[r.p]=g[r.p]||[]).push(r)});
+ let tb=0;
+ for(const p in g){
+  const pcs=[];g[p].forEach(r=>{for(let k=0;k<r.q;k++)pcs.push(r)});
+  pcs.sort((x,y)=>y.l-x.l);
+  const bars=[];let sum=0;
+  for(const c of pcs){
+   if(c.l>usable){warn+=`<p class="w">${esc(p)}: díl ${c.l} mm se do tyče nevejde (použitelně ${usable} mm).</p>`;continue}
+   let best=null;
+   for(const b of bars){const rem=usable+S.kerf-b.u;if(c.l+S.kerf<=rem&&(!best||rem<usable+S.kerf-best.u))best=b}
+   if(!best){best={u:0,c:[]};bars.push(best)}
+   best.u+=c.l+S.kerf;best.c.push(c);sum+=c.l;
+  }
+  if(!bars.length)continue;tb+=bars.length;
+  const waste=100*(1-sum/(bars.length*S.bar));
+  buy+=`<tr><td>${esc(p)}</td><td><b>${bars.length} ks</b> × ${S.bar} mm</td><td>${(bars.length*S.bar/1000).toFixed(1)} m</td><td>odpad ${waste.toFixed(1)} %</td></tr>`;
+  const grp={};pcs.forEach(c=>{const k=[c.l,c.a,c.b].join("|");(grp[k]=grp[k]||{c,n:0,t:new Set()}).n++;if(c.n)grp[k].t.add(c.n)});
+  cut+=`<h3 style="font-size:14px;margin:10px 0 4px">${esc(p)}</h3><table style="min-width:0"><tr><th>Délka</th><th>Úhel L/P</th><th>Ks</th><th>Označení</th></tr>`+
+   Object.values(grp).sort((x,y)=>y.c.l-x.c.l).map(o=>`<tr><td><b>${o.c.l} mm</b></td><td>${o.c.a}° / ${o.c.b}°</td><td>${o.n}×</td><td>${esc([...o.t].join(", "))}</td></tr>`).join("")+`</table>`;
+  map+=`<h3 style="font-size:14px;margin:10px 0 4px">${esc(p)}</h3>`+bars.map((b,i)=>{
+   const left=usable-(b.u-S.kerf);
+   return `<div class="bl">Tyč ${i+1}, zbytek ${Math.max(0,Math.round(left))} mm</div><div class="bar">`+
+    b.c.map(c=>`<div style="width:${(c.l+S.kerf)/S.bar*100}%" title="${esc(c.n)}">${c.l}${c.a||c.b?` <small>(${c.a}/${c.b}°)</small>`:""}</div>`).join("")+`</div>`}).join("");
+ }
+ $("#warn").innerHTML=warn;
+ $("#buy").innerHTML=buy?`<table style="min-width:0">${buy}</table><p class="big">Celkem ${tb} tyčí</p>`:"<p class='bl'>Zadej díly.</p>";
+ $("#cut").innerHTML=cut;$("#map").querySelectorAll("h3,.bl,.bar").forEach(e=>e.remove());
+ $("#map").insertAdjacentHTML("afterbegin",map);
+}
+document.addEventListener("input",e=>{const t=e.target;
+ if(t.dataset.k){R[+t.dataset.i][t.dataset.k]=t.type=="number"?num(t.value):t.value;calc()}
+ if(t.dataset.s){S[t.dataset.s]=num(t.value);calc()}});
+document.addEventListener("click",e=>{const d=e.target.dataset.del;if(d!==undefined){R.splice(+d,1);table()}});
+$("#add").onclick=()=>{const l=R[R.length-1];R.push({p:l?l.p:"",l:0,a:0,b:0,q:1,n:""});table()};
+$("#clr").onclick=()=>{R=[];table()};
+$("#imb").onclick=()=>{
+ $("#imp").value.split("\n").forEach(line=>{if(!line.trim())return;const x=line.split(/[;\t]/).map(s=>s.trim());
+  R.push({p:x[0]||"",l:num(x[1]),a:num(x[2]),b:num(x[3]),q:num(x[4])||1,n:x[5]||""})});
+ $("#imp").value="";table()};
+table();
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>
