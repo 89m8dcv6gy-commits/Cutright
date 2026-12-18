@@ -21,16 +21,17 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,-appl
 h1{font-size:20px;margin:6px 0 12px}h2{font-size:16px;margin:0 0 8px}
 .c{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px;margin-bottom:12px}
 .sc{overflow-x:auto}
-table{border-collapse:collapse;width:100%;min-width:560px}
+table{border-collapse:collapse;width:100%;min-width:680px}
 th{font-size:12px;color:var(--mut);text-align:left;font-weight:600;padding:2px 4px}
 td{padding:2px}
-input,textarea{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--bd);border-radius:6px;padding:6px;width:100%;box-sizing:border-box}
+input,textarea,select{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--bd);border-radius:6px;padding:6px;width:100%;box-sizing:border-box}
 input[type=number]{min-width:60px}
 button{font:inherit;background:var(--ac);color:#fff;border:0;border-radius:6px;padding:7px 12px;cursor:pointer}
 button.g{background:transparent;color:var(--mut);border:1px solid var(--bd)}
 .s{display:flex;gap:12px;flex-wrap:wrap}.s label{font-size:12px;color:var(--mut);display:block}.s input{width:110px}
-.bar{display:flex;height:26px;border:1px solid var(--bd);border-radius:5px;overflow:hidden;margin:3px 0 8px;background:var(--rest)}
-.bar div{background:var(--seg);border-right:2px solid var(--ac);font-size:11px;display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap}
+.bar{position:relative;height:26px;border-radius:5px;overflow:hidden;margin:3px 0 8px;background:var(--rest)}
+.bar div{position:absolute;top:0;height:100%;background:var(--ac);color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap}
+.bar div:nth-child(even){filter:brightness(.8)}
 .bl{font-size:12px;color:var(--mut)}
 .w{color:#b91c1c;font-weight:600}
 .big{font-size:18px;font-weight:600}
@@ -47,22 +48,24 @@ button.g{background:transparent;color:var(--mut);border:1px solid var(--bd)}
 <div><label>Ořez čela na každém konci (mm)</label><input type="number" data-s="trim"></div>
 </div></div>
 
+<div class="c np"><h2>Šířka profilu v řezu</h2><div id="wid" class="s"></div><p class="bl">Rozměr profilu v rovině pokosu (mm). Slouží k výpočtu zkosení a vnořování dílů do sebe. Předvyplněno z názvu profilu, u obdélníkových profilů zkontroluj, zda je to správná strana.</p></div>
+
 <div class="c"><h2>Díly</h2>
-<div class="sc"><table><thead><tr><th>Profil</th><th>Délka (mm)</th><th>Úhel L (°)</th><th>Úhel P (°)</th><th>Ks</th><th>Označení</th><th class="np"></th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="sc"><table><thead><tr><th>Profil</th><th>Délka (mm)</th><th>Úhel L (°)</th><th>Úhel P (°)</th><th>Tvar</th><th>Ks</th><th>Označení</th><th class="np"></th></tr></thead><tbody id="rows"></tbody></table></div>
 <datalist id="pl"></datalist>
-<p class="bl">Délka = nejdelší strana dílu (od špičky ke špičce). Úhel 0 = rovný řez, úhel se měří od kolmého řezu.</p>
+<p class="bl">Délka = nejdelší strana dílu (od špičky ke špičce po hraně). Úhel 0 = rovný řez, měří se od kolmého řezu. Lichoběžník = rámový pokos (úhly na protilehlé strany), rovnoběžník = oba řezy rovnoběžně.</p>
 <p class="np"><button id="add">+ Řádek</button> <button class="g" id="clr">Smazat vše</button></p>
 <details class="np"><summary>Vložit seznam textem</summary>
-<p class="bl">Jeden díl na řádek: profil ; délka ; úhel L ; úhel P ; ks ; označení (kopíruje se i z Excelu).</p>
+<p class="bl">Jeden díl na řádek: profil ; délka ; úhel L ; úhel P ; ks ; označení ; tvar T nebo P (kopíruje se i z Excelu).</p>
 <textarea id="imp" rows="5" placeholder="Jekl 40x40x3;1200;0;0;4;noha&#10;Jekl 40x40x3;850;45;45;2;rám"></textarea>
 <p><button id="imb">Přidat díly</button></p></details>
 </div>
 
 <div id="warn"></div>
 <div class="c"><h2>Nákupní seznam</h2><div id="buy"></div></div>
-<div class="c"><h2>Řezný list</h2><div id="cut"></div></div>
+<div class="c"><h2>Řezný list <button id="pdf" class="np">Export do PDF</button></h2><div id="cut"></div></div>
 <div class="c"><h2>Rozvržení do tyčí</h2><div id="map"></div>
-<p class="bl">Spotřeba každého dílu = jeho délka + řez pily. U pokosů je počítáno konzervativně, bez střídání úhlů „na sebe“, takže skutečná úspora může být o něco lepší.</p></div>
+<p class="bl">Díly se v tyčích střídavě otáčejí, aby se pokosy vnořily do sebe. Šířka řezu se u úhlových řezů přepočítává (řez / cos úhlu). Zkosení v náhledu je pro přehlednost zvětšené.</p></div>
 
 <script>
 const $=s=>document.querySelector(s);
@@ -77,54 +80,118 @@ function table(){
  <td><input type="number" data-i="${i}" data-k="l" value="${r.l}"></td>
  <td><input type="number" data-i="${i}" data-k="a" value="${r.a}"></td>
  <td><input type="number" data-i="${i}" data-k="b" value="${r.b}"></td>
+ <td><select data-i="${i}" data-k="t"><option value="T"${r.t!="P"?" selected":""}>lichoběžník</option><option value="P"${r.t=="P"?" selected":""}>rovnoběžník</option></select></td>
  <td><input type="number" data-i="${i}" data-k="q" value="${r.q}"></td>
  <td><input data-i="${i}" data-k="n" value="${esc(r.n)}"></td>
  <td class="np"><button class="g" data-del="${i}">✕</button></td></tr>`).join("");
  document.querySelectorAll("[data-s]").forEach(e=>e.value=S[e.dataset.s]);
  calc();
 }
+let wkey="",CUT=[];
+function wOf(p){if(S.w&&S.w[p]>0)return S.w[p];const m=String(p).match(/(\d+(?:[.,]\d+)?)\s*[x×*]/i);return m?num(m[1]):40}
+const tn=d=>Math.tan(Math.min(d,80)*Math.PI/180);
+function shapes(r,w){
+ const a=w*tn(r.a),b=w*tn(r.b),c={tl:0,bl:a,tr:r.l,br:r.t=="P"?r.l+b:r.l-b},out=[];
+ const flip=c=>({tl:c.bl,bl:c.tl,tr:c.br,br:c.tr});
+ const rev=c=>{const M=Math.max(c.tl,c.bl,c.tr,c.br);return{tl:M-c.tr,bl:M-c.br,tr:M-c.tl,br:M-c.bl}};
+ for(const f of[0,1])for(const v of[0,1]){let x=c;if(f)x=flip(x);if(v)x=rev(x);
+  const m=Math.min(x.tl,x.bl,x.tr,x.br);x={tl:x.tl-m,bl:x.bl-m,tr:x.tr-m,br:x.br-m};x.ext=Math.max(x.tl,x.bl,x.tr,x.br);
+  if(!out.some(y=>Math.abs(y.tl-x.tl)+Math.abs(y.bl-x.bl)+Math.abs(y.tr-x.tr)+Math.abs(y.br-x.br)<.01))out.push(x)}
+ return out}
+function put(b,sh,w){
+ let x;const L=b.last;
+ if(!L)x=S.trim;else{const th=Math.max(L.th,Math.atan(Math.abs(sh.bl-sh.tl)/w)),k=S.kerf/Math.cos(th);x=Math.max(L.rt+k-sh.tl,L.rb+k-sh.bl)}
+ return x+sh.ext<=S.bar-S.trim+1e-6?{x,end:x+sh.ext}:null}
+function pack(pcs,w){
+ const bars=[],bad=[];
+ for(const c of pcs){
+  const shs=shapes(c,w);let best=null;
+  for(const b of bars){let m=null;
+   for(const sh of shs){const r=put(b,sh,w);if(r&&(!m||r.end<m.r.end))m={r,sh}}
+   if(m){m.b=b;m.gr=Math.round(m.r.end-b.end);if(!best||m.gr<best.gr||(m.gr==best.gr&&m.r.end>best.r.end))best=m}}
+  if(!best){const b={c:[],last:null,end:S.trim},sh=shs[0],r=put(b,sh,w);if(!r){bad.push(c);continue}bars.push(b);best={b,sh,r}}
+  const{b,sh,r}=best;
+  b.c.push({c,sh,x:r.x});b.last={rt:r.x+sh.tr,rb:r.x+sh.br,th:Math.atan(Math.abs(sh.br-sh.tr)/w)};b.end=r.end}
+ return{bars,bad}}
 function calc(){
  save();
  $("#pl").innerHTML=[...new Set(R.map(r=>r.p).filter(Boolean))].map(p=>`<option value="${esc(p)}">`).join("");
- const usable=S.bar-2*S.trim,g={};let warn="",buy="",cut="",map="";
+ const names=[...new Set(R.filter(r=>r.p).map(r=>r.p))],key=names.join("|");
+ if(key!==wkey){wkey=key;$("#wid").innerHTML=names.map(p=>`<div><label>${esc(p)}</label><input type="number" data-w="${esc(p)}" value="${wOf(p)}"></div>`).join("")}
+ const g={};let warn="",buy="",cut="",map="",tb=0;CUT=[];
  R.forEach(r=>{if(r.p&&r.l>0&&r.q>0)(g[r.p]=g[r.p]||[]).push(r)});
- let tb=0;
  for(const p in g){
-  const pcs=[];g[p].forEach(r=>{for(let k=0;k<r.q;k++)pcs.push(r)});
-  pcs.sort((x,y)=>y.l-x.l);
-  const bars=[];let sum=0;
-  for(const c of pcs){
-   if(c.l>usable){warn+=`<p class="w">${esc(p)}: díl ${c.l} mm se do tyče nevejde (použitelně ${usable} mm).</p>`;continue}
-   let best=null;
-   for(const b of bars){const rem=usable+S.kerf-b.u;if(c.l+S.kerf<=rem&&(!best||rem<usable+S.kerf-best.u))best=b}
-   if(!best){best={u:0,c:[]};bars.push(best)}
-   best.u+=c.l+S.kerf;best.c.push(c);sum+=c.l;
-  }
+  const w=wOf(p),pcs=[];g[p].forEach(r=>{for(let k=0;k<r.q;k++)pcs.push(r)});
+  const o1=[...pcs].sort((x,y)=>y.l-x.l);
+  const o2=[...pcs].sort((x,y)=>Math.max(y.a,y.b)-Math.max(x.a,x.b)||Math.min(y.a,y.b)-Math.min(x.a,x.b)||y.l-x.l);
+  const se=z=>z.bars.reduce((s,b)=>s+b.end,0);
+  const{bars,bad}=[pack(o1,w),pack(o2,w)].sort((x,y)=>x.bars.length-y.bars.length||se(x)-se(y))[0];
+  bad.forEach(c=>warn+=`<p class="w">${esc(p)}: díl ${c.l} mm se do tyče nevejde.</p>`);
   if(!bars.length)continue;tb+=bars.length;
-  const waste=100*(1-sum/(bars.length*S.bar));
-  buy+=`<tr><td>${esc(p)}</td><td><b>${bars.length} ks</b> × ${S.bar} mm</td><td>${(bars.length*S.bar/1000).toFixed(1)} m</td><td>odpad ${waste.toFixed(1)} %</td></tr>`;
-  const grp={};pcs.forEach(c=>{const k=[c.l,c.a,c.b].join("|");(grp[k]=grp[k]||{c,n:0,t:new Set()}).n++;if(c.n)grp[k].t.add(c.n)});
-  cut+=`<h3 style="font-size:14px;margin:10px 0 4px">${esc(p)}</h3><table style="min-width:0"><tr><th>Délka</th><th>Úhel L/P</th><th>Ks</th><th>Označení</th></tr>`+
-   Object.values(grp).sort((x,y)=>y.c.l-x.c.l).map(o=>`<tr><td><b>${o.c.l} mm</b></td><td>${o.c.a}° / ${o.c.b}°</td><td>${o.n}×</td><td>${esc([...o.t].join(", "))}</td></tr>`).join("")+`</table>`;
-  map+=`<h3 style="font-size:14px;margin:10px 0 4px">${esc(p)}</h3>`+bars.map((b,i)=>{
-   const left=usable-(b.u-S.kerf);
-   return `<div class="bl">Tyč ${i+1}, zbytek ${Math.max(0,Math.round(left))} mm</div><div class="bar">`+
-    b.c.map(c=>`<div style="width:${(c.l+S.kerf)/S.bar*100}%" title="${esc(c.n)}">${c.l}${c.a||c.b?` <small>(${c.a}/${c.b}°)</small>`:""}</div>`).join("")+`</div>`}).join("");
+  const avg=bars.reduce((s,b)=>s+b.c.reduce((t,o)=>t+(o.sh.tr-o.sh.tl+o.sh.br-o.sh.bl)/2,0),0);
+  buy+=`<tr><td>${esc(p)}</td><td><b>${bars.length} ks</b> × ${S.bar} mm</td><td>${(bars.length*S.bar/1000).toFixed(1)} m</td><td>odpad ${(100*(1-avg/(bars.length*S.bar))).toFixed(1)} %</td></tr>`;
+  const grp={};pcs.forEach(c=>{const k=[c.l,c.a,c.b,c.t].join("|");(grp[k]=grp[k]||{c,n:0,t:new Set()}).n++;if(c.n)grp[k].t.add(c.n)});
+  const rows=Object.values(grp).sort((x,y)=>y.c.l-x.c.l);
+  CUT.push({p,rows:rows.map(o=>({l:o.c.l,a:o.c.a,b:o.c.b,t:o.c.t=="P"?"P":"T",n:o.n,tags:[...o.t].join(", ")}))});
+  cut+=`<h3 style="font-size:14px;margin:10px 0 4px">${esc(p)}</h3><table style="min-width:0"><tr><th>Délka</th><th>Úhel L / P</th><th>Tvar</th><th>Ks</th><th>Označení</th></tr>`+
+   rows.map(o=>`<tr><td><b>${o.c.l} mm</b></td><td>${o.c.a}° / ${o.c.b}°</td><td>${o.c.t=="P"?"rovnoběžník":"lichoběžník"}</td><td>${o.n}×</td><td>${esc([...o.t].join(", "))}</td></tr>`).join("")+`</table>`;
+  map+=`<h3 style="font-size:14px;margin:10px 0 4px">${esc(p)} <span class="bl">(šířka v řezu ${w} mm)</span></h3>`+bars.map((b,i)=>`<div class="bl">Tyč ${i+1}, zbytek ${Math.max(0,Math.round(S.bar-S.trim-b.end))} mm</div><div class="bar">`+
+   b.c.map(o=>{const s=o.sh,cl=v=>Math.round(Math.max(-26,Math.min(26,v))*10)/10,sl=cl((s.bl-s.tl)/w*26),sr=cl((s.br-s.tr)/w*26);
+    const poly=`polygon(${Math.max(0,-sl)}px 0,calc(100% - ${Math.max(0,sr)}px) 0,calc(100% - ${Math.max(0,-sr)}px) 100%,${Math.max(0,sl)}px 100%)`;
+    return `<div style="left:${o.x/S.bar*100}%;width:${s.ext/S.bar*100}%;clip-path:${poly}" title="${esc(o.c.n)}">${o.c.l}</div>`}).join("")+`</div>`).join("");
  }
  $("#warn").innerHTML=warn;
  $("#buy").innerHTML=buy?`<table style="min-width:0">${buy}</table><p class="big">Celkem ${tb} tyčí</p>`:"<p class='bl'>Zadej díly.</p>";
- $("#cut").innerHTML=cut;$("#map").querySelectorAll("h3,.bl,.bar").forEach(e=>e.remove());
- $("#map").insertAdjacentHTML("afterbegin",map);
+ $("#cut").innerHTML=cut;$("#map").innerHTML=map;
 }
+function pdfBytes(pgs){
+ const enc=new TextEncoder(),parts=[],off=[];let len=0;
+ const push=v=>{const b=typeof v=="string"?enc.encode(v):v;parts.push(b);len+=b.length};
+ const obj=(n,t)=>{off[n]=len;push(`${n} 0 obj\n${t}\nendobj\n`)};
+ push("%PDF-1.4\n");obj(1,"<</Type/Catalog/Pages 2 0 R>>");
+ obj(2,`<</Type/Pages/Count ${pgs.length}/Kids[${pgs.map((_,i)=>`${3+3*i} 0 R`).join(" ")}]>>`);
+ pgs.forEach((p,i)=>{const b=3+3*i,c="q 595 0 0 842 0 0 cm /I Do Q";
+  obj(b,`<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</XObject<</I ${b+2} 0 R>>>>/Contents ${b+1} 0 R>>`);
+  obj(b+1,`<</Length ${c.length}>>\nstream\n${c}\nendstream`);
+  off[b+2]=len;push(`${b+2} 0 obj\n<</Type/XObject/Subtype/Image/Width ${p.w}/Height ${p.h}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${p.d.length}>>\nstream\n`);push(p.d);push("\nendstream\nendobj\n")});
+ const T=3+3*pgs.length,xp=len;let xr=`xref\n0 ${T}\n0000000000 65535 f \n`;
+ for(let n=1;n<T;n++)xr+=String(off[n]).padStart(10,"0")+" 00000 n \n";
+ push(xr+`trailer\n<</Size ${T}/Root 1 0 R>>\nstartxref\n${xp}\n%%EOF`);
+ const out=new Uint8Array(len);let o=0;parts.forEach(b=>{out.set(b,o);o+=b.length});return out}
+async function exportPDF(){
+ if(!CUT.length)return;
+ const K=3,W=595,H=842,cvs=[];let x,y;
+ const np=()=>{const cv=document.createElement("canvas");cv.width=W*K;cv.height=H*K;x=cv.getContext("2d");x.scale(K,K);x.fillStyle="#fff";x.fillRect(0,0,W,H);x.fillStyle="#000";x.strokeStyle="#000";cvs.push(cv);y=50};
+ const F=(z,b)=>x.font=(b?"bold ":"")+z+"px Helvetica,Arial,sans-serif";
+ np();F(20,1);x.fillText("Řezný list",40,y);F(10);x.fillStyle="#555";
+ x.fillText(new Date().toLocaleDateString("cs-CZ")+"  ·  tyč "+S.bar+" mm  ·  řez pily "+S.kerf+" mm",40,y+16);x.fillStyle="#000";y+=44;
+ const head=p=>{F(14,1);x.fillText(p,40,y);y+=14;F(9);x.fillStyle="#555";[["Délka",40],["Tvar řezu",130],["Úhel L",235],["Úhel P",300],["Ks",365],["Označení",410]].forEach(([t,px])=>x.fillText(t,px,y));x.fillStyle="#000";x.fillRect(40,y+4,515,.7);y+=22};
+ for(const gp of CUT){
+  if(y>740)np();head(gp.p);
+  for(const r of gp.rows){
+   if(y>805){np();head(gp.p+" (pokračování)")}
+   F(15,1);x.fillText(r.l+" mm",40,y);
+   const dl=Math.min(14*tn(r.a),22),dr=Math.min(14*tn(r.b),22),fx=130,fy=y-12;
+   x.fillStyle="#e4e4e0";x.beginPath();x.moveTo(fx,fy);x.lineTo(fx+70,fy);x.lineTo(fx+70+(r.t=="P"?dr:-dr),fy+14);x.lineTo(fx+dl,fy+14);x.closePath();x.fill();x.lineWidth=1;x.stroke();x.fillStyle="#000";
+   F(14,1);x.fillText(r.a+"°",235,y);x.fillText(r.b+"°",300,y);x.fillText(r.n+"×",365,y);
+   F(10);x.fillText(r.tags.slice(0,34),410,y);y+=26}
+  y+=12}
+ F(8);x.fillStyle="#555";x.fillText("Délka = nejdelší strana dílu (špička–špička po hraně). Úhel se měří od kolmého řezu, 0° = rovný řez.",40,Math.min(y+10,830));
+ const pgs=cvs.map(c=>({d:Uint8Array.from(atob(c.toDataURL("image/jpeg",.92).split(",")[1]),ch=>ch.charCodeAt(0)),w:c.width,h:c.height}));
+ const f=new File([pdfBytes(pgs)],"rezny-list.pdf",{type:"application/pdf"});
+ try{if(matchMedia("(pointer:coarse)").matches&&navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:"Řezný list"});return}}catch(e){if(e.name=="AbortError")return}
+ const a=document.createElement("a");a.href=URL.createObjectURL(f);a.download="rezny-list.pdf";document.body.appendChild(a);a.click();a.remove()}
+$("#pdf").onclick=exportPDF;
 document.addEventListener("input",e=>{const t=e.target;
  if(t.dataset.k){R[+t.dataset.i][t.dataset.k]=t.type=="number"?num(t.value):t.value;calc()}
+ if(t.dataset.w!==undefined){(S.w=S.w||{})[t.dataset.w]=num(t.value);calc()}
  if(t.dataset.s){S[t.dataset.s]=num(t.value);calc()}});
 document.addEventListener("click",e=>{const d=e.target.dataset.del;if(d!==undefined){R.splice(+d,1);table()}});
-$("#add").onclick=()=>{const l=R[R.length-1];R.push({p:l?l.p:"",l:0,a:0,b:0,q:1,n:""});table()};
+$("#add").onclick=()=>{const l=R[R.length-1];R.push({p:l?l.p:"",l:0,a:0,b:0,q:1,n:"",t:"T"});table()};
 $("#clr").onclick=()=>{R=[];table()};
 $("#imb").onclick=()=>{
  $("#imp").value.split("\n").forEach(line=>{if(!line.trim())return;const x=line.split(/[;\t]/).map(s=>s.trim());
-  R.push({p:x[0]||"",l:num(x[1]),a:num(x[2]),b:num(x[3]),q:num(x[4])||1,n:x[5]||""})});
+  R.push({p:x[0]||"",l:num(x[1]),a:num(x[2]),b:num(x[3]),q:num(x[4])||1,n:x[5]||"",t:/^p/i.test(x[6]||"")?"P":"T"})});
  $("#imp").value="";table()};
 table();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
